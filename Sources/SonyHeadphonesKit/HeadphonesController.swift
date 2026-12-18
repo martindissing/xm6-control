@@ -280,19 +280,28 @@ public final class HeadphonesController: ObservableObject {
     private func handle(_ event: RFCOMMConnectionEvent) {
         switch event {
         case .opened:
+            guard connectionState == .connecting else { return }
             connectionState = .initializing
             beginHandshake()
 
         case .closed:
+            if case .failed = connectionState { return }
+            resetSessionState()
             connectionState = .disconnected
 
         case .dataReceived(let bytes):
+            guard connectionState == .initializing || connectionState == .connected else { return }
             protocolLog.log("RX", bytes)
             for message in frameParser.feed(bytes) {
                 handle(message: message)
             }
 
         case .failed(let message):
+            guard connectionState == .connecting || connectionState == .initializing || connectionState == .connected else {
+                return
+            }
+            connection.disconnect()
+            resetSessionState()
             lastError = message
             connectionState = .failed(message)
         }
@@ -472,9 +481,10 @@ public final class HeadphonesController: ObservableObject {
 
     private func handleAckTimeout() {
         guard awaitingAck else { return }
-        // Give up waiting and move on; a stale reply arriving late will just be ignored
-        // since it won't match the (by-then-advanced) expected sequence number.
-        awaitingAck = false
-        sendNextQueuedCommand()
+        disconnect()
+        resetSessionState()
+        let message = "The headphones did not acknowledge a command. Reconnect and try again."
+        lastError = message
+        connectionState = .failed(message)
     }
 }
