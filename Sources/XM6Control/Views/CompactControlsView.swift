@@ -141,12 +141,13 @@ struct CompactControlsView: View {
             Text("Equalizer")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .layoutPriority(1)
             Spacer()
             // A Menu rather than a Picker so the current value can be a label the
             // enum doesn't contain. The device can report a personalized preset id,
             // and a Picker forced that through `?? .off`, showing "Off" while the
             // headphones were using something else entirely.
-            Menu(currentEqualizerLabel) {
+            Menu {
                 ForEach(EqualizerPreset.allCases) { preset in
                     Button(preset.label) { controller.setEqualizerPreset(preset) }
                 }
@@ -160,9 +161,13 @@ struct CompactControlsView: View {
                         }
                     }
                 }
+            } label: {
+                Text(currentEqualizerLabel)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
             .menuStyle(.borderlessButton)
-            .fixedSize()
+            .help(currentEqualizerLabel)
             .accessibilityLabel("Equalizer preset, \(currentEqualizerLabel)")
         }
     }
