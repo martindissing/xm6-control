@@ -4,6 +4,7 @@ import SonyHeadphonesKit
 
 struct ContentView: View {
     @EnvironmentObject private var controller: HeadphonesController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -36,8 +37,8 @@ struct ContentView: View {
             // insertion and removal, which is what lets the transition run instead of
             // the dashboard snapping into place.
             .id(scenePhase)
-            .transition(.opacity.combined(with: .offset(y: 10)))
-            .animation(Motion.sceneChange, value: scenePhase)
+            .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 10)))
+            .animation(reduceMotion ? nil : Motion.sceneChange, value: scenePhase)
         }
         // Registers this window as the dashboard, so reopening the app brings it
         // forward instead of creating a second one.
