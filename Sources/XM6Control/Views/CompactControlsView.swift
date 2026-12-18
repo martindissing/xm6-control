@@ -101,11 +101,12 @@ struct CompactControlsView: View {
     }
 
     private var ambientSlider: some View {
-        HStack(spacing: 8) {
+        let level = controller.ambientSound?.level ?? 15
+        return HStack(spacing: 8) {
             Image(systemName: "speaker.wave.1").font(.caption2).foregroundStyle(.secondary)
             Slider(
                 value: Binding(
-                    get: { Double(controller.ambientSound?.level ?? 15) },
+                    get: { Double(level) },
                     // Falls back to a default state rather than bailing out: when the
                     // headphones never reported ambient sound, the old `guard` left a
                     // slider that moved under the cursor and silently did nothing.
@@ -119,7 +120,16 @@ struct CompactControlsView: View {
             )
             .controlSize(.mini)
             .accessibilityLabel("Ambient sound level")
+            .accessibilityValue("\(level) out of 20")
             Image(systemName: "speaker.wave.3").font(.caption2).foregroundStyle(.secondary)
+            ZStack(alignment: .trailing) {
+                Text("00").hidden()
+                Text("\(level)")
+            }
+            .font(.caption2)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
         }
     }
 
