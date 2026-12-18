@@ -189,7 +189,12 @@ struct CompactControlsView: View {
                             .lineLimit(1)
                             .foregroundStyle(device.isConnected ? Color.primary : Color.secondary)
                         Spacer()
-                        if !device.isPlayback && device.isConnected {
+                        if device.isPlayback {
+                            Image(systemName: "checkmark")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(Color.brand)
+                                .accessibilityHidden(true)
+                        } else if device.isConnected {
                             Text("Play here")
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(Color.brand)
@@ -198,6 +203,11 @@ struct CompactControlsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(device.name)
+                .accessibilityValue(
+                    device.isPlayback ? "currently playing" : (device.isConnected ? "connected" : "paired, not connected")
+                )
+                .accessibilityAddTraits(device.isPlayback ? .isSelected : [])
                 .disabled(!device.isConnected || device.isPlayback)
             }
         }
