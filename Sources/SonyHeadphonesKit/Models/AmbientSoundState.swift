@@ -12,13 +12,16 @@ public struct AmbientSoundState: Equatable, Sendable {
     /// 0...20, only meaningful while `mode == .ambientSound`.
     public var level: Int
 
-    /// The subtype byte the device itself reported (0x15, 0x17, or 0x22). Writes echo
+    /// The subtype byte the device itself reported. Writes echo
     /// this back so we always speak whichever dialect the firmware speaks, instead of
     /// assuming one.
     public var subtype: UInt8
     /// Whether the device's reply included the extra wind-noise-mode byte
     /// (only seen with subtype 0x17 and an 8-byte payload).
     public var hasWindNoiseByte: Bool
+    // The XM6 variant carries these settings alongside ambient sound.
+    var noiseAdaptiveMode: UInt8 = 0
+    var noiseAdaptiveSensitivity: UInt8 = 0
 
     public init(
         mode: AmbientSoundMode = .noiseCancelling,
