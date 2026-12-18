@@ -51,16 +51,23 @@ public enum SonyCommands {
         }
         payload.append(state.focusOnVoice ? 0x01 : 0x00)
         payload.append(UInt8(clamping: state.level))
+        if state.subtype == 0x19 {
+            payload.append(state.noiseAdaptiveMode)
+            payload.append(state.noiseAdaptiveSensitivity)
+        }
         return payload
     }
 
-    /// Accepts all three subtypes the reference implementation accepts (0x15 standard,
-    /// 0x17 ANC-2/wind-noise variant, 0x22 no-noise-cancelling variant) so we don't
-    /// silently drop the reply if XM6 firmware speaks a different dialect than assumed.
+    /// Decodes ambient sound reports, including the XM6 noise-adaptive variant.
     public static func decodeAmbientSound(_ payload: [UInt8]) -> AmbientSoundState? {
-        guard payload.count >= 6, payload.count <= 8 else { return nil }
+        guard payload.count >= 6 else { return nil }
         let subtype = payload[1]
-        guard subtype == 0x15 || subtype == 0x17 || subtype == 0x22 else { return nil }
+        let isNoiseAdaptive = subtype == 0x19
+        if isNoiseAdaptive {
+            guard payload.count == 9 else { return nil }
+        } else {
+            guard payload.count <= 8, subtype == 0x15 || subtype == 0x17 || subtype == 0x22 else { return nil }
+        }
         let hasWindNoiseByte = subtype == 0x17 && payload.count > 7
 
         let mode: AmbientSoundMode
@@ -84,18 +91,23 @@ public enum SonyCommands {
             return nil
         }
 
-        let i = payload.count - 2
+        let i = isNoiseAdaptive ? 5 : payload.count - 2
         guard let focusOnVoice = boolFromByte(payload[i]) else { return nil }
         let level = Int(payload[i + 1])
         guard (0...20).contains(level) else { return nil }
 
-        return AmbientSoundState(
+        var state = AmbientSoundState(
             mode: mode,
             focusOnVoice: focusOnVoice,
             level: level,
             subtype: subtype,
             hasWindNoiseByte: hasWindNoiseByte
         )
+        if isNoiseAdaptive {
+            state.noiseAdaptiveMode = payload[7]
+            state.noiseAdaptiveSensitivity = payload[8]
+        }
+        return state
     }
 
     static func isAmbientSoundReply(opcode: UInt8) -> Bool {

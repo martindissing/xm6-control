@@ -383,6 +383,9 @@ public final class HeadphonesController: ObservableObject {
             startStateTimeout()
 
         case .ambientSound(let state):
+            // Some XM6 firmware answers legacy queries with an inactive block
+            // even while the noise-adaptive block reports an active mode.
+            guard ambientSound?.subtype != 0x19 || state.subtype == 0x19 else { return }
             // On the first report after connecting, apply the user's preferred startup
             // defaults: never sit in "Off" (use Noise Cancelling), and never keep an
             // ambient level of 0 (use 15). Later reports (e.g. changes made on the
@@ -439,10 +442,11 @@ public final class HeadphonesController: ObservableObject {
     }
 
     private func requestFullState() {
-        // Ask for ambient sound in both known v2 dialects; the device answers whichever
-        // it speaks and (per the reference implementation) ignores the other.
-        enqueue(SonyCommands.buildAmbientSoundGet(subtype: 0x15))
-        enqueue(SonyCommands.buildAmbientSoundGet(subtype: 0x17))
+        enqueue(SonyCommands.buildAmbientSoundGet(subtype: 0x19))
+        if ambientSound?.subtype != 0x19 {
+            enqueue(SonyCommands.buildAmbientSoundGet(subtype: 0x15))
+            enqueue(SonyCommands.buildAmbientSoundGet(subtype: 0x17))
+        }
         enqueue(SonyCommands.buildBatteryGet())
         enqueue(SonyCommands.buildSpeakToChatEnabledGet())
         enqueue(SonyCommands.buildSpeakToChatConfigGet())
