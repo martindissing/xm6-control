@@ -101,11 +101,12 @@ struct CompactControlsView: View {
     }
 
     private var ambientSlider: some View {
-        HStack(spacing: 8) {
+        let level = controller.ambientSound?.level ?? 15
+        return HStack(spacing: 8) {
             Image(systemName: "speaker.wave.1").font(.caption2).foregroundStyle(.secondary)
             Slider(
                 value: Binding(
-                    get: { Double(controller.ambientSound?.level ?? 15) },
+                    get: { Double(level) },
                     // Falls back to a default state rather than bailing out: when the
                     // headphones never reported ambient sound, the old `guard` left a
                     // slider that moved under the cursor and silently did nothing.
@@ -119,7 +120,16 @@ struct CompactControlsView: View {
             )
             .controlSize(.mini)
             .accessibilityLabel("Ambient sound level")
+            .accessibilityValue("\(level) out of 20")
             Image(systemName: "speaker.wave.3").font(.caption2).foregroundStyle(.secondary)
+            ZStack(alignment: .trailing) {
+                Text("00").hidden()
+                Text("\(level)")
+            }
+            .font(.caption2)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
         }
     }
 
@@ -141,12 +151,13 @@ struct CompactControlsView: View {
             Text("Equalizer")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .layoutPriority(1)
             Spacer()
             // A Menu rather than a Picker so the current value can be a label the
             // enum doesn't contain. The device can report a personalized preset id,
             // and a Picker forced that through `?? .off`, showing "Off" while the
             // headphones were using something else entirely.
-            Menu(currentEqualizerLabel) {
+            Menu {
                 ForEach(EqualizerPreset.allCases) { preset in
                     Button(preset.label) { controller.setEqualizerPreset(preset) }
                 }
@@ -160,9 +171,13 @@ struct CompactControlsView: View {
                         }
                     }
                 }
+            } label: {
+                Text(currentEqualizerLabel)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
             .menuStyle(.borderlessButton)
-            .fixedSize()
+            .help(currentEqualizerLabel)
             .accessibilityLabel("Equalizer preset, \(currentEqualizerLabel)")
         }
     }
@@ -189,7 +204,12 @@ struct CompactControlsView: View {
                             .lineLimit(1)
                             .foregroundStyle(device.isConnected ? Color.primary : Color.secondary)
                         Spacer()
-                        if !device.isPlayback && device.isConnected {
+                        if device.isPlayback {
+                            Image(systemName: "checkmark")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(Color.brand)
+                                .accessibilityHidden(true)
+                        } else if device.isConnected {
                             Text("Play here")
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(Color.brand)
@@ -198,6 +218,11 @@ struct CompactControlsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(device.name)
+                .accessibilityValue(
+                    device.isPlayback ? "currently playing" : (device.isConnected ? "connected" : "paired, not connected")
+                )
+                .accessibilityAddTraits(device.isPlayback ? .isSelected : [])
                 .disabled(!device.isConnected || device.isPlayback)
             }
         }
@@ -205,24 +230,44 @@ struct CompactControlsView: View {
 
     private var connectPrompt: some View {
         VStack(spacing: 8) {
-            Text(promptText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            switch controller.connectionState {
+            case .searching, .connecting, .initializing:
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .controlSize(.small)
+                        .accessibilityHidden(true)
+                    Text(controller.connectionState == .searching ? "Searching\u{2026}" : "Connecting\u{2026}")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            case .disconnected, .failed:
+                Text(promptText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Connect") {
+                    controller.autoConnect()
+                }
+                .controlSize(.small)
                 .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-            Button("Connect") {
-                controller.autoConnect()
+            case .connected:
+                EmptyView()
             }
-            .controlSize(.small)
-            .frame(maxWidth: .infinity)
         }
         .padding(.vertical, 6)
     }
 
     private var promptText: String {
         switch controller.connectionState {
-        case .connecting, .initializing: return "Connecting\u{2026}"
-        case .failed: return "Couldn't reach the headphones.\nMake sure they're on and paired."
+        case .failed(let message):
+            let detail = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if detail.isEmpty {
+                return "Couldn't reach the headphones.\nMake sure they're on and paired."
+            }
+            return detail.replacingOccurrences(of: ", or pick it from the list below.", with: ".")
         default: return "Not connected."
         }
     }
