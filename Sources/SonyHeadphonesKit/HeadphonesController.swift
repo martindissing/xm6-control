@@ -284,6 +284,7 @@ public final class HeadphonesController: ObservableObject {
             beginHandshake()
 
         case .closed:
+            resetSessionState()
             connectionState = .disconnected
 
         case .dataReceived(let bytes):
@@ -293,6 +294,8 @@ public final class HeadphonesController: ObservableObject {
             }
 
         case .failed(let message):
+            connection.disconnect()
+            resetSessionState()
             lastError = message
             connectionState = .failed(message)
         }
