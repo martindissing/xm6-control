@@ -48,30 +48,33 @@ struct DisconnectedView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 24)
 
-                    VStack(spacing: 0) {
-                        ForEach(controller.pairedDevices) { device in
-                            Button {
-                                controller.connect(toAddress: device.id, name: device.name)
-                            } label: {
-                                HStack {
-                                    Text(device.name)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption)
-                                        .foregroundStyle(.tertiary)
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(controller.pairedDevices) { device in
+                                Button {
+                                    controller.connect(toAddress: device.id, name: device.name)
+                                } label: {
+                                    HStack {
+                                        Text(device.name)
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption)
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 10)
+                                    .contentShape(Rectangle())
                                 }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 10)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
+                                .buttonStyle(.plain)
 
-                            if device.id != controller.pairedDevices.last?.id {
-                                Divider().padding(.leading, 16)
+                                if device.id != controller.pairedDevices.last?.id {
+                                    Divider().padding(.leading, 16)
+                                }
                             }
                         }
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.card))
                     }
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.card))
+                    .frame(minHeight: 0, maxHeight: .infinity)
                     .padding(.horizontal, 24)
                 }
             }
