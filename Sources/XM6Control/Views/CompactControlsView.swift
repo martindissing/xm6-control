@@ -210,6 +210,7 @@ struct CompactControlsView: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             Button("Connect") {
                 controller.autoConnect()
             }
@@ -222,7 +223,12 @@ struct CompactControlsView: View {
     private var promptText: String {
         switch controller.connectionState {
         case .connecting, .initializing: return "Connecting\u{2026}"
-        case .failed: return "Couldn't reach the headphones.\nMake sure they're on and paired."
+        case .failed(let message):
+            let detail = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if detail.isEmpty {
+                return "Couldn't reach the headphones.\nMake sure they're on and paired."
+            }
+            return detail.replacingOccurrences(of: ", or pick it from the list below.", with: ".")
         default: return "Not connected."
         }
     }
