@@ -205,24 +205,38 @@ struct CompactControlsView: View {
 
     private var connectPrompt: some View {
         VStack(spacing: 8) {
-            Text(promptText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            switch controller.connectionState {
+            case .searching, .connecting, .initializing:
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .controlSize(.small)
+                        .accessibilityHidden(true)
+                    Text(controller.connectionState == .searching ? "Searching\u{2026}" : "Connecting\u{2026}")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            case .disconnected, .failed:
+                Text(promptText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Connect") {
+                    controller.autoConnect()
+                }
+                .controlSize(.small)
                 .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Connect") {
-                controller.autoConnect()
+            case .connected:
+                EmptyView()
             }
-            .controlSize(.small)
-            .frame(maxWidth: .infinity)
         }
         .padding(.vertical, 6)
     }
 
     private var promptText: String {
         switch controller.connectionState {
-        case .connecting, .initializing: return "Connecting\u{2026}"
         case .failed(let message):
             let detail = message.trimmingCharacters(in: .whitespacesAndNewlines)
             if detail.isEmpty {
