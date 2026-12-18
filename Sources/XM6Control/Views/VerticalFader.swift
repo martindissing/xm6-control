@@ -43,6 +43,10 @@ struct VerticalFader: NSViewRepresentable {
         // picking a preset or resetting to flat, where a knob teleporting across the
         // track reads as a glitch.
         if Int(nsView.doubleValue.rounded()) != value {
+            if context.environment.accessibilityReduceMotion {
+                nsView.doubleValue = Double(value)
+                return
+            }
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.22
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)

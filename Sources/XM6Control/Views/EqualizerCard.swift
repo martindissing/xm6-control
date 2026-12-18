@@ -194,8 +194,8 @@ struct EqualizerSection: View {
             Button("Apply") {
                 controller.setEqualizerBands(profile.bands)
             }
-            Button("Update with Current Curve") {
-                if let bands = reportedBands {
+            Button("Update with Current Curve\u{2026}") {
+                if let bands = reportedBands, ProfilePrompt.confirmOverwrite(profile.name) {
                     profileStore.overwrite(profile.id, with: bands)
                 }
             }
