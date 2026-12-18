@@ -475,9 +475,10 @@ public final class HeadphonesController: ObservableObject {
 
     private func handleAckTimeout() {
         guard awaitingAck else { return }
-        // Give up waiting and move on; a stale reply arriving late will just be ignored
-        // since it won't match the (by-then-advanced) expected sequence number.
-        awaitingAck = false
-        sendNextQueuedCommand()
+        disconnect()
+        resetSessionState()
+        let message = "The headphones did not acknowledge a command. Reconnect and try again."
+        lastError = message
+        connectionState = .failed(message)
     }
 }
