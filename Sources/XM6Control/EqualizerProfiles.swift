@@ -152,6 +152,22 @@ enum ProfilePrompt {
         return name.isEmpty ? suggested : name
     }
 
+    static func confirmOverwrite(_ name: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Overwrite \u{201c}\(name)\u{201d}?"
+        alert.informativeText = "This replaces the saved profile with the current equalizer curve."
+        alert.alertStyle = .warning
+        let overwrite = alert.addButton(withTitle: "Overwrite")
+        overwrite.hasDestructiveAction = true
+        overwrite.keyEquivalent = ""
+        let cancel = alert.addButton(withTitle: "Cancel")
+        cancel.keyEquivalent = "\u{1b}"
+        alert.window.defaultButtonCell = cancel.cell as? NSButtonCell
+
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
     static func confirmDelete(_ name: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = "Delete \u{201c}\(name)\u{201d}?"
