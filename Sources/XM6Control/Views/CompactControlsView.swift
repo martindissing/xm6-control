@@ -199,7 +199,12 @@ struct CompactControlsView: View {
                             .lineLimit(1)
                             .foregroundStyle(device.isConnected ? Color.primary : Color.secondary)
                         Spacer()
-                        if !device.isPlayback && device.isConnected {
+                        if device.isPlayback {
+                            Image(systemName: "checkmark")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(Color.brand)
+                                .accessibilityHidden(true)
+                        } else if device.isConnected {
                             Text("Play here")
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(Color.brand)
@@ -208,6 +213,11 @@ struct CompactControlsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(device.name)
+                .accessibilityValue(
+                    device.isPlayback ? "currently playing" : (device.isConnected ? "connected" : "paired, not connected")
+                )
+                .accessibilityAddTraits(device.isPlayback ? .isSelected : [])
                 .disabled(!device.isConnected || device.isPlayback)
             }
         }
@@ -215,24 +225,44 @@ struct CompactControlsView: View {
 
     private var connectPrompt: some View {
         VStack(spacing: 8) {
-            Text(promptText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            switch controller.connectionState {
+            case .searching, .connecting, .initializing:
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .controlSize(.small)
+                        .accessibilityHidden(true)
+                    Text(controller.connectionState == .searching ? "Searching\u{2026}" : "Connecting\u{2026}")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            case .disconnected, .failed:
+                Text(promptText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Connect") {
+                    controller.autoConnect()
+                }
+                .controlSize(.small)
                 .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-            Button("Connect") {
-                controller.autoConnect()
+            case .connected:
+                EmptyView()
             }
-            .controlSize(.small)
-            .frame(maxWidth: .infinity)
         }
         .padding(.vertical, 6)
     }
 
     private var promptText: String {
         switch controller.connectionState {
-        case .connecting, .initializing: return "Connecting\u{2026}"
-        case .failed: return "Couldn't reach the headphones.\nMake sure they're on and paired."
+        case .failed(let message):
+            let detail = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if detail.isEmpty {
+                return "Couldn't reach the headphones.\nMake sure they're on and paired."
+            }
+            return detail.replacingOccurrences(of: ", or pick it from the list below.", with: ".")
         default: return "Not connected."
         }
     }

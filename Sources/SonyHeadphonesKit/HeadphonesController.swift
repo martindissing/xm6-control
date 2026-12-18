@@ -50,7 +50,7 @@ public final class HeadphonesController: ObservableObject {
     private let protocolLog = ProtocolLog()
 
     private var sequenceNumber: UInt8 = 0
-    private var outgoingQueue: [(SonyMessageType, [UInt8])] = []
+    private var outgoingQueue: [(type: SonyMessageType, payload: [UInt8], replacesPendingAmbientSound: Bool)] = []
     private var awaitingAck = false
     private var ackTimeoutTask: Task<Void, Never>?
     private var initRetryTask: Task<Void, Never>?
@@ -166,7 +166,7 @@ public final class HeadphonesController: ObservableObject {
 
     public func setAmbientSound(_ state: AmbientSoundState) {
         ambientSound = state // optimistic; a NOTIFY will reconcile if the device disagrees
-        enqueue(SonyCommands.buildAmbientSoundSet(state))
+        enqueue(SonyCommands.buildAmbientSoundSet(state), replacesPendingAmbientSound: true)
     }
 
     public func setSpeakToChatEnabled(_ enabled: Bool) {
@@ -280,19 +280,28 @@ public final class HeadphonesController: ObservableObject {
     private func handle(_ event: RFCOMMConnectionEvent) {
         switch event {
         case .opened:
+            guard connectionState == .connecting else { return }
             connectionState = .initializing
             beginHandshake()
 
         case .closed:
+            if case .failed = connectionState { return }
+            resetSessionState()
             connectionState = .disconnected
 
         case .dataReceived(let bytes):
+            guard connectionState == .initializing || connectionState == .connected else { return }
             protocolLog.log("RX", bytes)
             for message in frameParser.feed(bytes) {
                 handle(message: message)
             }
 
         case .failed(let message):
+            guard connectionState == .connecting || connectionState == .initializing || connectionState == .connected else {
+                return
+            }
+            connection.disconnect()
+            resetSessionState()
             lastError = message
             connectionState = .failed(message)
         }
@@ -449,8 +458,17 @@ public final class HeadphonesController: ObservableObject {
 
     // MARK: - Outbound queue
 
-    private func enqueue(_ payload: [UInt8], type: SonyMessageType = .command1) {
-        outgoingQueue.append((type, payload))
+    private func enqueue(
+        _ payload: [UInt8],
+        type: SonyMessageType = .command1,
+        replacesPendingAmbientSound: Bool = false
+    ) {
+        let command = (type, payload, replacesPendingAmbientSound)
+        if replacesPendingAmbientSound && outgoingQueue.last?.replacesPendingAmbientSound == true {
+            outgoingQueue[outgoingQueue.count - 1] = command
+        } else {
+            outgoingQueue.append(command)
+        }
         if !awaitingAck {
             sendNextQueuedCommand()
         }
@@ -458,7 +476,7 @@ public final class HeadphonesController: ObservableObject {
 
     private func sendNextQueuedCommand() {
         guard !outgoingQueue.isEmpty else { return }
-        let (type, payload) = outgoingQueue.removeFirst()
+        let (type, payload, _) = outgoingQueue.removeFirst()
         awaitingAck = true
         send(SonyMessage(type: type, sequenceNumber: sequenceNumber, payload: payload))
 
@@ -472,9 +490,10 @@ public final class HeadphonesController: ObservableObject {
 
     private func handleAckTimeout() {
         guard awaitingAck else { return }
-        // Give up waiting and move on; a stale reply arriving late will just be ignored
-        // since it won't match the (by-then-advanced) expected sequence number.
-        awaitingAck = false
-        sendNextQueuedCommand()
+        disconnect()
+        resetSessionState()
+        let message = "The headphones did not acknowledge a command. Reconnect and try again."
+        lastError = message
+        connectionState = .failed(message)
     }
 }
