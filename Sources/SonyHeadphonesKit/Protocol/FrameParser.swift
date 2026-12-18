@@ -38,12 +38,19 @@ public final class FrameParser {
             }
             guard buffer.count > 1 else { break }
 
+            var frameStart = 0
             var trailerIndex: Int?
-            for i in 1..<buffer.count where buffer[i] == SonyMessage.trailer {
-                trailerIndex = i
-                break
+            for index in 1..<buffer.count {
+                if buffer[index] == SonyMessage.trailer {
+                    trailerIndex = index
+                    break
+                }
+                if buffer[index] == SonyMessage.header {
+                    frameStart = index
+                }
             }
             guard let end = trailerIndex else {
+                buffer.removeFirst(frameStart)
                 // Incomplete frame: keep it for the next read, unless it has grown
                 // past anything this protocol can legitimately produce, in which case
                 // the stream is desynchronised and holding the bytes helps nothing.
@@ -53,7 +60,7 @@ public final class FrameParser {
                 break
             }
 
-            let frame = Array(buffer[0...end])
+            let frame = Array(buffer[frameStart...end])
             if let message = SonyMessage.decode(rawFrame: frame) {
                 messages.append(message)
             }
